@@ -56,8 +56,14 @@ app.post('/api/send-email', async (req, res) => {
 app.get('/api/podcast-feed', async (req, res) => {
   try {
     const response = await fetch('https://anchor.fm/s/d4838a40/podcast/rss');
+
+    if (!response.ok) {
+      return res.status(response.status).json({ error: 'Failed to fetch podcast feed' });
+    }
+
     const text = await response.text();
     res.set('Content-Type', 'application/xml');
+    res.set('Cache-Control', 'no-store');
     res.send(text);
   } catch (error) {
     console.error('Failed to fetch RSS feed:', error);

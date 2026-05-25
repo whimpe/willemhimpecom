@@ -8,6 +8,13 @@ export default defineConfig(({ mode }) => {
       server: {
         port: 3000,
         host: '0.0.0.0',
+        proxy: {
+          '/api/podcast-feed': {
+            target: 'https://anchor.fm',
+            changeOrigin: true,
+            rewrite: () => '/s/d4838a40/podcast/rss',
+          },
+        },
       },
       plugins: [react()],
       define: {
