@@ -1,7 +1,10 @@
 import express from 'express';
 import sgMail from '@sendgrid/mail';
+import crypto from 'node:crypto';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import { boardPayload } from './board/payload.js';
+import { recordVisit } from './board/visits.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -9,11 +12,44 @@ const __dirname = path.dirname(__filename);
 const app = express();
 const PORT = process.env.PORT || 8080;
 
-// Initialize SendGrid
-sgMail.setApiKey(process.env.SENDGRID_API_KEY);
+if (process.env.SENDGRID_API_KEY) {
+  sgMail.setApiKey(process.env.SENDGRID_API_KEY);
+}
+
+function boardAuthorized(req) {
+  const expected = process.env.BOARD_ACCESS_TOKEN;
+  if (!expected) return true;
+  const header = req.get('authorization') || '';
+  const provided = header.startsWith('Bearer ') ? header.slice(7) : '';
+  const a = crypto.createHash('sha256').update(expected).digest();
+  const b = crypto.createHash('sha256').update(provided).digest();
+  return crypto.timingSafeEqual(a, b);
+}
 
 // Middleware
-app.use(express.json());
+app.use(express.json({ limit: '20kb' }));
+
+app.get('/api/board', async (req, res) => {
+  if (!boardAuthorized(req)) {
+    return res.status(401).json({ error: 'Unauthorized' });
+  }
+
+  try {
+    const payload = await boardPayload();
+    res.set('Cache-Control', 'no-store');
+    res.json(payload);
+  } catch (error) {
+    console.error('Board error:', error);
+    res.status(500).json({ error: 'Failed to load the board' });
+  }
+});
+
+app.post('/api/visit', (req, res) => {
+  const referrer = typeof req.body?.referrer === 'string' ? req.body.referrer : '';
+  const page = typeof req.body?.page === 'string' ? req.body.page : '/';
+  recordVisit({ referrer, page });
+  res.status(204).end();
+});
 
 // Serve static files from the dist folder
 app.use(express.static(path.join(__dirname, 'dist')));

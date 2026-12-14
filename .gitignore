@@ -1,0 +1,4 @@
+data/visits.jsonl
+dist
+.env
+.env.local
