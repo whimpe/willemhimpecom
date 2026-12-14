@@ -17,6 +17,7 @@ multiIf(
   domain = 'tiktok.com' OR endsWith(domain, '.tiktok.com'), 'tiktok',
   domain = 'youtube.com' OR endsWith(domain, '.youtube.com') OR domain = 'youtu.be' OR endsWith(domain, '.youtu.be'), 'youtube',
   domain = 'x.com' OR endsWith(domain, '.x.com') OR domain = 't.co' OR endsWith(domain, '.t.co') OR domain = 'twitter.com' OR endsWith(domain, '.twitter.com'), 'x',
+  domain = 'relivo.io' OR endsWith(domain, '.relivo.io') OR domain = 'relivo.app' OR endsWith(domain, '.relivo.app') OR domain = 'getrelivo.io' OR endsWith(domain, '.getrelivo.io'), 'relivo',
   'other'
 )`
 
@@ -29,6 +30,7 @@ const CANONICAL_DOMAIN = {
   x: 'x.com',
   direct: '$direct',
   search: 'google.com',
+  relivo: 'relivo.io',
   other: 'other.example',
 };
 

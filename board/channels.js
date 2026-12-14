@@ -96,15 +96,15 @@ export function connectSources({ pageviews = [], demos = [], personal = [] }) {
   }
 
   for (const visit of personal) {
-    const row = ensure(classifyDomain(visit.domain));
-    if (row.id === 'relivo') continue;
-    row.personal += visit.views;
+    const channel = classifyDomain(visit.domain);
+    if (channel.id === 'relivo') continue;
+    ensure(channel).personal += visit.views;
   }
 
   for (const demo of demos) {
-    const row = ensure(classifyDomain(demo.domain));
-    if (row.id === 'relivo') continue;
-    row.demos += demo.views;
+    const channel = classifyDomain(demo.domain);
+    if (channel.id === 'relivo') continue;
+    ensure(channel).demos += demo.views;
   }
 
   const ordered = [...rows.values()]

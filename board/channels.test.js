@@ -36,3 +36,20 @@ test('facebook product traffic stays separate from marketing visits', () => {
   assert.match(improve, /Facebook/);
   assert.match(improve, /TikTok/);
 });
+
+test('referrals between Relivo hosts stay out of other sites', () => {
+  const { rows } = connectSources({
+    pageviews: [
+      { host: 'relivo.io', domain: 'events.relivo.app', views: 50 },
+      { host: 'events.relivo.app', domain: 'other.example', views: 3 },
+      { host: 'willemhimpe.com', domain: 'linkedin.com', views: 7 },
+    ],
+  });
+
+  const other = rows.find((row) => row.id === 'events');
+  const linkedin = rows.find((row) => row.id === 'linkedin');
+  assert.equal(other.marketing, 0);
+  assert.equal(other.product, 3);
+  assert.equal(linkedin.personal, 7);
+  assert.equal(linkedin.marketing + linkedin.product + linkedin.personal, 7);
+});

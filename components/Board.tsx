@@ -138,6 +138,7 @@ export const Board = () => {
                       <th className="px-4 py-3 font-medium">Channel</th>
                       <th className="px-4 py-3 font-medium">Marketing</th>
                       <th className="px-4 py-3 font-medium">Product</th>
+                      <th className="px-4 py-3 font-medium">This site</th>
                       <th className="px-4 py-3 font-medium">Demos</th>
                     </tr>
                   </thead>
@@ -147,6 +148,7 @@ export const Board = () => {
                         <td className="px-4 py-3">{row.label}</td>
                         <td className="px-4 py-3 tabular-nums">{formatCount(row.marketing)}</td>
                         <td className="px-4 py-3 tabular-nums">{formatCount(row.product)}</td>
+                        <td className="px-4 py-3 tabular-nums">{formatCount(row.personal)}</td>
                         <td className="px-4 py-3 tabular-nums">{formatCount(row.demos)}</td>
                       </tr>
                     ))}
@@ -154,7 +156,7 @@ export const Board = () => {
                 </table>
               </div>
               <p className="text-sm text-gray-500">
-                Marketing is relivo.io. Product is events.relivo.app. Both come from the Relivo PostHog project. This site joins that table when its pageviews are in the same project.
+                Marketing is relivo.io. Product is events.relivo.app. This site is willemhimpe.com. All three come from the Relivo PostHog project. Visits that start on a Relivo host are left out.
               </p>
             </section>
 
