@@ -1,41 +1,38 @@
-import fs from 'node:fs';
-import path from 'node:path';
 import {
   generateAuthenticationOptions,
   generateRegistrationOptions,
   verifyAuthenticationResponse,
   verifyRegistrationResponse,
 } from '@simplewebauthn/server';
+import { clearCookie, openPayload, readCookie, signPayload, writeCookie } from './session.js';
 
-const FILE = path.join(process.cwd(), 'data', 'passkey.json');
-const challenges = new Map();
+const PASSKEY = 'build_agents_passkey';
+const CHALLENGE = 'build_agents_challenge';
+const PASSKEY_MAX_AGE = 400 * 24 * 60 * 60;
+const CHALLENGE_MAX_AGE = 5 * 60;
 
-function rememberChallenge(challenge) {
-  challenges.set(challenge, Date.now() + 5 * 60 * 1000);
+function readPasskey(req) {
+  const stored = openPayload(readCookie(req, PASSKEY));
+  if (!stored || !stored.id || !stored.publicKey) return null;
+  return stored;
 }
 
-function challengeIsLive(challenge) {
-  const expires = challenges.get(challenge);
-  challenges.delete(challenge);
-  return Boolean(expires && expires > Date.now());
+function rememberChallenge(res, challenge) {
+  writeCookie(
+    res,
+    CHALLENGE,
+    signPayload({ challenge, exp: Date.now() + CHALLENGE_MAX_AGE * 1000 }),
+    CHALLENGE_MAX_AGE,
+  );
 }
 
-export function passkeyRegistered() {
-  return fs.existsSync(FILE);
+function challengeMatches(req, challenge) {
+  const stored = openPayload(readCookie(req, CHALLENGE));
+  return Boolean(stored && stored.challenge === challenge && stored.exp > Date.now());
 }
 
-function loadPasskey() {
-  return JSON.parse(fs.readFileSync(FILE, 'utf8'));
-}
-
-function savePasskey(credential) {
-  fs.mkdirSync(path.dirname(FILE), { recursive: true });
-  fs.writeFileSync(FILE, JSON.stringify({
-    id: credential.id,
-    publicKey: Buffer.from(credential.publicKey).toString('base64url'),
-    counter: credential.counter,
-    transports: credential.transports || [],
-  }));
+export function passkeyRegistered(req) {
+  return Boolean(readPasskey(req));
 }
 
 export function clientContext(req) {
@@ -43,9 +40,9 @@ export function clientContext(req) {
   return { origin, rpID: new URL(origin).hostname };
 }
 
-export async function registrationOptions(req) {
+export async function registrationOptions(req, res) {
   const { rpID } = clientContext(req);
-  const existing = passkeyRegistered() ? loadPasskey() : null;
+  const existing = readPasskey(req);
   const options = await generateRegistrationOptions({
     rpName: 'Willem Himpe',
     rpID,
@@ -60,56 +57,66 @@ export async function registrationOptions(req) {
     },
     excludeCredentials: existing ? [{ id: existing.id, transports: existing.transports }] : [],
   });
-  rememberChallenge(options.challenge);
+  rememberChallenge(res, options.challenge);
   return options;
 }
 
-export async function registrationVerify(req, response) {
+export async function registrationVerify(req, res, response) {
   const { origin, rpID } = clientContext(req);
   const verification = await verifyRegistrationResponse({
     response,
-    expectedChallenge: challengeIsLive,
+    expectedChallenge: (challenge) => challengeMatches(req, challenge),
     expectedOrigin: origin,
     expectedRPID: rpID,
     requireUserVerification: true,
   });
+  clearCookie(res, CHALLENGE);
   if (!verification.verified) return false;
-  savePasskey(verification.registrationInfo.credential);
+  const credential = verification.registrationInfo.credential;
+  writeCookie(res, PASSKEY, signPayload({
+    id: credential.id,
+    publicKey: Buffer.from(credential.publicKey).toString('base64url'),
+    counter: credential.counter,
+    transports: credential.transports || [],
+  }), PASSKEY_MAX_AGE);
   return true;
 }
 
-export async function authenticationOptions(req) {
-  if (!passkeyRegistered()) return null;
-  const existing = loadPasskey();
+export async function authenticationOptions(req, res) {
+  const existing = readPasskey(req);
+  if (!existing) return null;
   const { rpID } = clientContext(req);
   const options = await generateAuthenticationOptions({
     rpID,
     userVerification: 'required',
     allowCredentials: [{ id: existing.id, transports: existing.transports }],
   });
-  rememberChallenge(options.challenge);
+  rememberChallenge(res, options.challenge);
   return options;
 }
 
-export async function authenticationVerify(req, response) {
-  if (!passkeyRegistered()) return false;
-  const existing = loadPasskey();
+export async function authenticationVerify(req, res, response) {
+  const existing = readPasskey(req);
+  if (!existing) return false;
   const { origin, rpID } = clientContext(req);
   const verification = await verifyAuthenticationResponse({
     response,
-    expectedChallenge: challengeIsLive,
+    expectedChallenge: (challenge) => challengeMatches(req, challenge),
     expectedOrigin: origin,
     expectedRPID: rpID,
     requireUserVerification: true,
     credential: {
       id: existing.id,
       publicKey: Buffer.from(existing.publicKey, 'base64url'),
-      counter: existing.counter,
+      counter: existing.counter || 0,
       transports: existing.transports,
     },
   });
+  clearCookie(res, CHALLENGE);
   if (!verification.verified) return false;
-  existing.counter = verification.authenticationInfo.newCounter;
-  fs.writeFileSync(FILE, JSON.stringify(existing));
+  writeCookie(res, PASSKEY, signPayload({
+    ...existing,
+    counter: verification.authenticationInfo.newCounter,
+  }), PASSKEY_MAX_AGE);
   return true;
 }

@@ -11,13 +11,14 @@ import {
   registrationOptions,
   registrationVerify,
 } from './board/passkey.js';
-import { issueSession, readCookie, sessionValid, setSessionCookie } from './board/session.js';
+import { issueSession, readCookie, sessionValid } from './board/session.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const app = express();
 const PORT = process.env.PORT || 8080;
+app.set('trust proxy', 1);
 
 if (process.env.SENDGRID_API_KEY) {
   sgMail.setApiKey(process.env.SENDGRID_API_KEY);
@@ -28,6 +29,10 @@ const unlockHits = new Map();
 function boardAuthorized(req) {
   if (sessionValid(readCookie(req))) return true;
   return tokenMatches(process.env.BOARD_ACCESS_TOKEN, bearerToken(req.get('authorization')));
+}
+
+function clientAddress(req) {
+  return req.ip || 'unknown';
 }
 
 function allowUnlock(ip) {
@@ -42,8 +47,13 @@ function allowUnlock(ip) {
   return true;
 }
 
-function openSession(res) {
-  setSessionCookie(res, issueSession());
+function guard(handler) {
+  return (req, res) => {
+    Promise.resolve(handler(req, res)).catch((error) => {
+      console.error(error);
+      if (!res.headersSent) res.status(400).json({ error: 'Request failed' });
+    });
+  };
 }
 
 // Middleware
@@ -51,61 +61,54 @@ app.use(express.json({ limit: '20kb' }));
 
 async function sendBoard(req, res) {
   if (!boardAuthorized(req)) {
-    return res.status(401).json({ error: 'Unauthorized', passkey: passkeyRegistered() });
+    return res.status(401).json({ error: 'Unauthorized', passkey: passkeyRegistered(req) });
   }
 
-  try {
-    const payload = await boardPayload();
-    res.set('Cache-Control', 'no-store');
-    res.json({ ...payload, passkey: passkeyRegistered() });
-  } catch (error) {
-    console.error('Board error:', error);
-    res.status(500).json({ error: 'Failed to load the board' });
-  }
+  const payload = await boardPayload();
+  res.set('Cache-Control', 'no-store');
+  res.json({ ...payload, passkey: passkeyRegistered(req) });
 }
 
-app.get('/api/board', sendBoard);
-app.get('/api/build-agents', sendBoard);
+app.get('/api/board', guard(sendBoard));
+app.get('/api/build-agents', guard(sendBoard));
 
-app.post('/api/build-agents/unlock', async (req, res) => {
-  const ip = req.ip || req.socket?.remoteAddress || 'unknown';
-  if (!allowUnlock(ip)) return res.status(429).json({ error: 'Too many attempts' });
-
+app.post('/api/build-agents/unlock', guard(async (req, res) => {
   const password = typeof req.body?.password === 'string' ? req.body.password : '';
   if (!tokenMatches(process.env.BOARD_ACCESS_TOKEN, password)) {
-    return res.status(401).json({ error: 'Unauthorized', passkey: passkeyRegistered() });
+    if (!allowUnlock(clientAddress(req))) return res.status(429).json({ error: 'Too many attempts' });
+    return res.status(401).json({ error: 'Unauthorized', passkey: passkeyRegistered(req) });
   }
 
-  openSession(res);
+  issueSession(res);
   const payload = await boardPayload();
-  res.json({ ...payload, passkey: passkeyRegistered() });
-});
+  res.json({ ...payload, passkey: passkeyRegistered(req) });
+}));
 
-app.post('/api/build-agents/passkey/register/options', async (req, res) => {
+app.post('/api/build-agents/passkey/register/options', guard(async (req, res) => {
   if (!boardAuthorized(req)) return res.status(401).json({ error: 'Unauthorized' });
-  res.json(await registrationOptions(req));
-});
+  res.json(await registrationOptions(req, res));
+}));
 
-app.post('/api/build-agents/passkey/register/verify', async (req, res) => {
+app.post('/api/build-agents/passkey/register/verify', guard(async (req, res) => {
   if (!boardAuthorized(req)) return res.status(401).json({ error: 'Unauthorized' });
-  const ok = await registrationVerify(req, req.body);
+  const ok = await registrationVerify(req, res, req.body);
   if (!ok) return res.status(400).json({ error: 'Face ID was not saved' });
   res.json({ passkey: true });
-});
+}));
 
-app.post('/api/build-agents/passkey/login/options', async (req, res) => {
-  const options = await authenticationOptions(req);
+app.post('/api/build-agents/passkey/login/options', guard(async (req, res) => {
+  const options = await authenticationOptions(req, res);
   if (!options) return res.status(404).json({ error: 'Face ID is not set up on this site yet' });
   res.json(options);
-});
+}));
 
-app.post('/api/build-agents/passkey/login/verify', async (req, res) => {
-  const ok = await authenticationVerify(req, req.body);
+app.post('/api/build-agents/passkey/login/verify', guard(async (req, res) => {
+  const ok = await authenticationVerify(req, res, req.body);
   if (!ok) return res.status(401).json({ error: 'Face ID did not open the board' });
-  openSession(res);
+  issueSession(res);
   const payload = await boardPayload();
   res.json({ ...payload, passkey: true });
-});
+}));
 
 // Serve static files from the dist folder
 app.use(express.static(path.join(__dirname, 'dist')));

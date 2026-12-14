@@ -122,79 +122,87 @@ export const Board = () => {
 
   const useFaceId = async () => {
     setError('');
-    if (!window.PublicKeyCredential) {
-      setError('This browser cannot use Face ID. Use the password.');
-      return;
+    try {
+      if (!window.PublicKeyCredential) {
+        setError('This browser cannot use Face ID. Use the password.');
+        return;
+      }
+      const optionsResponse = await fetch('/api/build-agents/passkey/login/options', {
+        method: 'POST',
+        credentials: 'include',
+      });
+      if (optionsResponse.status === 404) {
+        setError('Face ID is not saved on this device yet. Open it with the password, then turn Face ID on.');
+        return;
+      }
+      if (!optionsResponse.ok) {
+        setError('Face ID could not start.');
+        return;
+      }
+      const options = await optionsResponse.json();
+      const credential = await navigator.credentials.get({
+        publicKey: {
+          ...options,
+          challenge: base64urlToBytes(options.challenge),
+          allowCredentials: (options.allowCredentials || []).map((item) => ({
+            ...item,
+            id: base64urlToBytes(item.id),
+          })),
+        },
+      });
+      const verify = await fetch('/api/build-agents/passkey/login/verify', {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(credentialToJSON(credential)),
+      });
+      if (!verify.ok) {
+        setError('Face ID did not open this page.');
+        return;
+      }
+      acceptBoard(await verify.json());
+    } catch (err) {
+      setError(err?.name === 'NotAllowedError' ? 'Face ID was cancelled.' : 'Face ID could not finish.');
     }
-    const optionsResponse = await fetch('/api/build-agents/passkey/login/options', {
-      method: 'POST',
-      credentials: 'include',
-    });
-    if (optionsResponse.status === 404) {
-      setError('Face ID is not saved on this site yet. Open it with the password, then turn Face ID on.');
-      return;
-    }
-    if (!optionsResponse.ok) {
-      setError('Face ID could not start.');
-      return;
-    }
-    const options = await optionsResponse.json();
-    const credential = await navigator.credentials.get({
-      publicKey: {
-        ...options,
-        challenge: base64urlToBytes(options.challenge),
-        allowCredentials: (options.allowCredentials || []).map((item) => ({
-          ...item,
-          id: base64urlToBytes(item.id),
-        })),
-      },
-    });
-    const verify = await fetch('/api/build-agents/passkey/login/verify', {
-      method: 'POST',
-      credentials: 'include',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(credentialToJSON(credential)),
-    });
-    if (!verify.ok) {
-      setError('Face ID did not open this page.');
-      return;
-    }
-    acceptBoard(await verify.json());
   };
 
   const saveFaceId = async () => {
     setError('');
-    const optionsResponse = await fetch('/api/build-agents/passkey/register/options', {
-      method: 'POST',
-      credentials: 'include',
-    });
-    if (!optionsResponse.ok) {
-      setError('Face ID could not be saved.');
-      return;
+    try {
+      const optionsResponse = await fetch('/api/build-agents/passkey/register/options', {
+        method: 'POST',
+        credentials: 'include',
+      });
+      if (!optionsResponse.ok) {
+        setError('Face ID could not be saved.');
+        return;
+      }
+      const options = await optionsResponse.json();
+      const credential = await navigator.credentials.create({
+        publicKey: {
+          ...options,
+          challenge: base64urlToBytes(options.challenge),
+          user: { ...options.user, id: base64urlToBytes(options.user.id) },
+          excludeCredentials: (options.excludeCredentials || []).map((item) => ({
+            ...item,
+            id: base64urlToBytes(item.id),
+          })),
+        },
+      });
+      const verify = await fetch('/api/build-agents/passkey/register/verify', {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(credentialToJSON(credential)),
+      });
+      if (!verify.ok) {
+        setError('Face ID was not saved.');
+        return;
+      }
+      setPasskey(true);
+    } catch (err) {
+      setError(err?.name === 'NotAllowedError' ? 'Face ID was cancelled.' : 'Face ID could not be saved.');
     }
-    const options = await optionsResponse.json();
-    const credential = await navigator.credentials.create({
-      publicKey: {
-        ...options,
-        challenge: base64urlToBytes(options.challenge),
-        user: { ...options.user, id: base64urlToBytes(options.user.id) },
-        excludeCredentials: (options.excludeCredentials || []).map((item) => ({
-          ...item,
-          id: base64urlToBytes(item.id),
-        })),
-      },
-    });
-    const verify = await fetch('/api/build-agents/passkey/register/verify', {
-      method: 'POST',
-      credentials: 'include',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(credentialToJSON(credential)),
-    });
-    if (!verify.ok) {
-      setError('Face ID was not saved.');
-      return;
-    }
-    setPasskey(true);
   };
 
   return (
@@ -242,6 +250,7 @@ export const Board = () => {
             </div>
           </form>
         )}
+        {payload && error && <p className="text-sm text-gray-400">{error}</p>}
         {payload && !passkey && faceIdReady && (
           <button
             type="button"

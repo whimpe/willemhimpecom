@@ -1,34 +1,70 @@
 import crypto from 'node:crypto';
 
-const sessions = new Map();
 const COOKIE = 'build_agents';
 const MAX_AGE_MS = 12 * 60 * 60 * 1000;
 
-export function issueSession() {
-  const id = crypto.randomBytes(32).toString('hex');
-  sessions.set(id, Date.now() + MAX_AGE_MS);
-  return id;
+function secret() {
+  return process.env.BOARD_ACCESS_TOKEN || '';
 }
 
-export function sessionValid(id) {
-  if (!id || !sessions.has(id)) return false;
-  if (sessions.get(id) < Date.now()) {
-    sessions.delete(id);
-    return false;
+export function signPayload(payload) {
+  const key = secret();
+  if (!key) return '';
+  const body = Buffer.from(JSON.stringify(payload)).toString('base64url');
+  const signature = crypto.createHmac('sha256', key).update(body).digest('base64url');
+  return `${body}.${signature}`;
+}
+
+export function openPayload(token) {
+  const key = secret();
+  if (!key || typeof token !== 'string' || !token.includes('.')) return null;
+  const splitAt = token.lastIndexOf('.');
+  const body = token.slice(0, splitAt);
+  const signature = token.slice(splitAt + 1);
+  const expected = crypto.createHmac('sha256', key).update(body).digest('base64url');
+  const left = Buffer.from(signature);
+  const right = Buffer.from(expected);
+  if (left.length !== right.length || !crypto.timingSafeEqual(left, right)) return null;
+  try {
+    return JSON.parse(Buffer.from(body, 'base64url').toString('utf8'));
+  } catch {
+    return null;
   }
-  return true;
 }
 
 export function readCookie(req, name = COOKIE) {
-  const raw = req.headers.cookie || '';
-  for (const part of raw.split(';')) {
-    const [key, ...rest] = part.trim().split('=');
-    if (key === name) return decodeURIComponent(rest.join('='));
+  try {
+    const raw = req.headers?.cookie || '';
+    for (const part of raw.split(';')) {
+      const eq = part.indexOf('=');
+      if (eq === -1) continue;
+      if (part.slice(0, eq).trim() !== name) continue;
+      return decodeURIComponent(part.slice(eq + 1).trim());
+    }
+  } catch {
+    return '';
   }
   return '';
 }
 
-export function setSessionCookie(res, id) {
+export function writeCookie(res, name, value, maxAgeSeconds) {
   const secure = process.env.NODE_ENV === 'production' ? '; Secure' : '';
-  res.append('Set-Cookie', `${COOKIE}=${id}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${MAX_AGE_MS / 1000}${secure}`);
+  res.append(
+    'Set-Cookie',
+    `${name}=${encodeURIComponent(value)}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${maxAgeSeconds}${secure}`,
+  );
+}
+
+export function clearCookie(res, name) {
+  writeCookie(res, name, '', 0);
+}
+
+export function issueSession(res) {
+  const token = signPayload({ exp: Date.now() + MAX_AGE_MS });
+  writeCookie(res, COOKIE, token, MAX_AGE_MS / 1000);
+}
+
+export function sessionValid(token) {
+  const payload = openPayload(token);
+  return Boolean(payload && typeof payload.exp === 'number' && payload.exp > Date.now());
 }
