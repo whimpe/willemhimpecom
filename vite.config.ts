@@ -9,6 +9,12 @@ export default defineConfig(({ mode }) => {
         port: 3000,
         host: '0.0.0.0',
         proxy: {
+          '/api/board': {
+            target: 'http://127.0.0.1:8080',
+          },
+          '/api/build-agents': {
+            target: 'http://127.0.0.1:8080',
+          },
           '/api/podcast-feed': {
             target: 'https://anchor.fm',
             changeOrigin: true,

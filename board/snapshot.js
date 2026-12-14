@@ -1,0 +1,33 @@
+// Read from the Relivo PostHog project on 14 Dec 2026.
+// Window: 14 Nov 2026 through 14 Dec 2026. Hosts relivo.io and events.relivo.app.
+export const SNAPSHOT = {
+  asOf: '2026-12-14',
+  rangeLabel: '14 Nov 2026 – 14 Dec 2026',
+  pageviews: [
+    { host: 'relivo.io', domain: '$direct', views: 734 },
+    { host: 'relivo.io', domain: 'www.google.com', views: 231 },
+    { host: 'relivo.io', domain: 'chatgpt.com', views: 10 },
+    { host: 'relivo.io', domain: 'www.bing.com', views: 10 },
+    { host: 'relivo.io', domain: 'cursor.com', views: 6 },
+    { host: 'relivo.io', domain: 'www.linkedin.com', views: 6 },
+    { host: 'relivo.io', domain: 'cn.bing.com', views: 4 },
+    { host: 'relivo.io', domain: 'l.instagram.com', views: 4 },
+    { host: 'relivo.io', domain: 'www.facebook.com', views: 2 },
+    { host: 'relivo.io', domain: 'www.gipkd.com', views: 2 },
+    { host: 'relivo.io', domain: 'unlisted-referrer.example', views: 10 },
+    { host: 'events.relivo.app', domain: '$direct', views: 13005 },
+    { host: 'events.relivo.app', domain: 'beatrun1.odoo.com', views: 3476 },
+    { host: 'events.relivo.app', domain: 'resourcingtomorrow.com', views: 3135 },
+    { host: 'events.relivo.app', domain: 'facebook.com', views: 1230 },
+    { host: 'events.relivo.app', domain: 'www.runschnellweg.de', views: 1053 },
+    { host: 'events.relivo.app', domain: 'www.wtm.com', views: 702 },
+    { host: 'events.relivo.app', domain: 'lm.facebook.com', views: 542 },
+    { host: 'events.relivo.app', domain: 'www.nationalschoolsawards.co.uk', views: 278 },
+    { host: 'events.relivo.app', domain: 'www.rhein-city-run.de', views: 266 },
+    { host: 'events.relivo.app', domain: 'www.porcherie.be', views: 234 },
+    { host: 'events.relivo.app', domain: 'www.google.com', views: 200 },
+    { host: 'events.relivo.app', domain: 'www.legaltech-talk.com', views: 184 },
+    { host: 'events.relivo.app', domain: 'unlisted-referrer.example', views: 1191 },
+  ],
+  demos: [{ domain: '$direct', views: 1 }],
+};
