@@ -24,12 +24,13 @@ function readPasskey(req) {
   return stored;
 }
 
-function rememberChallenge(res, challenge) {
+function rememberChallenge(req, res, challenge) {
   writeCookie(
     res,
     CHALLENGE,
     signPayload({ kind: 'challenge', challenge, exp: Date.now() + CHALLENGE_MAX_AGE * 1000 }),
     CHALLENGE_MAX_AGE,
+    req,
   );
 }
 
@@ -67,7 +68,7 @@ export async function registrationOptions(req, res) {
     },
     excludeCredentials: existing ? [{ id: existing.id, transports: existing.transports }] : [],
   });
-  rememberChallenge(res, options.challenge);
+  rememberChallenge(req, res, options.challenge);
   return options;
 }
 
@@ -80,7 +81,7 @@ export async function registrationVerify(req, res, response) {
     expectedRPID: rpID,
     requireUserVerification: true,
   });
-  clearCookie(res, CHALLENGE);
+  clearCookie(res, CHALLENGE, req);
   if (!verification.verified) return false;
   const credential = verification.registrationInfo.credential;
   writeCookie(res, PASSKEY, signPayload({
@@ -89,7 +90,7 @@ export async function registrationVerify(req, res, response) {
     publicKey: Buffer.from(credential.publicKey).toString('base64url'),
     counter: credential.counter,
     transports: credential.transports || [],
-  }), PASSKEY_MAX_AGE);
+  }), PASSKEY_MAX_AGE, req);
   return true;
 }
 
@@ -102,7 +103,7 @@ export async function authenticationOptions(req, res) {
     userVerification: 'required',
     allowCredentials: [{ id: existing.id, transports: existing.transports }],
   });
-  rememberChallenge(res, options.challenge);
+  rememberChallenge(req, res, options.challenge);
   return options;
 }
 
@@ -123,12 +124,12 @@ export async function authenticationVerify(req, res, response) {
       transports: existing.transports,
     },
   });
-  clearCookie(res, CHALLENGE);
+  clearCookie(res, CHALLENGE, req);
   if (!verification.verified) return false;
   writeCookie(res, PASSKEY, signPayload({
     ...existing,
     kind: 'passkey',
     counter: verification.authenticationInfo.newCounter,
-  }), PASSKEY_MAX_AGE);
+  }), PASSKEY_MAX_AGE, req);
   return true;
 }

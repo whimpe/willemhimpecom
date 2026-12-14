@@ -79,7 +79,7 @@ app.post('/api/build-agents/unlock', guard(async (req, res) => {
     return res.status(401).json({ error: 'Unauthorized', passkey: passkeyRegistered(req) });
   }
 
-  issueSession(res);
+  issueSession(req, res);
   const payload = await boardPayload();
   res.json({ ...payload, passkey: passkeyRegistered(req) });
 }));
@@ -105,7 +105,7 @@ app.post('/api/build-agents/passkey/login/options', guard(async (req, res) => {
 app.post('/api/build-agents/passkey/login/verify', guard(async (req, res) => {
   const ok = await authenticationVerify(req, res, req.body);
   if (!ok) return res.status(401).json({ error: 'Face ID did not open the board' });
-  issueSession(res);
+  issueSession(req, res);
   const payload = await boardPayload();
   res.json({ ...payload, passkey: true });
 }));

@@ -47,21 +47,28 @@ export function readCookie(req, name = COOKIE) {
   return '';
 }
 
-export function writeCookie(res, name, value, maxAgeSeconds) {
-  const secure = process.env.NODE_ENV === 'production' ? '; Secure' : '';
+export function cookieSecure(req) {
+  const proto = String(req?.headers?.['x-forwarded-proto'] || '').split(',')[0].trim();
+  if (proto === 'https') return true;
+  const host = String(req?.headers?.host || '').split(':')[0];
+  return host !== 'localhost' && host !== '127.0.0.1';
+}
+
+export function writeCookie(res, name, value, maxAgeSeconds, req) {
+  const secure = cookieSecure(req) ? '; Secure' : '';
   res.append(
     'Set-Cookie',
     `${name}=${encodeURIComponent(value)}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${maxAgeSeconds}${secure}`,
   );
 }
 
-export function clearCookie(res, name) {
-  writeCookie(res, name, '', 0);
+export function clearCookie(res, name, req) {
+  writeCookie(res, name, '', 0, req);
 }
 
-export function issueSession(res) {
+export function issueSession(req, res) {
   const token = signPayload({ kind: 'session', exp: Date.now() + MAX_AGE_MS });
-  writeCookie(res, COOKIE, token, MAX_AGE_MS / 1000);
+  writeCookie(res, COOKIE, token, MAX_AGE_MS / 1000, req);
 }
 
 export function sessionValid(token) {
