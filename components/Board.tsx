@@ -1,70 +1,200 @@
 import React, { useEffect, useState } from 'react';
 
-const TOKEN_KEY = 'board-token';
-
 function formatCount(value) {
   return Number(value || 0).toLocaleString('en-GB');
 }
 
+function bytesToBase64url(buffer) {
+  const bytes = new Uint8Array(buffer);
+  let binary = '';
+  bytes.forEach((byte) => {
+    binary += String.fromCharCode(byte);
+  });
+  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=/g, '');
+}
+
+function base64urlToBytes(value) {
+  const padded = value.replace(/-/g, '+').replace(/_/g, '/');
+  const binary = atob(padded + '='.repeat((4 - (padded.length % 4)) % 4));
+  const bytes = new Uint8Array(binary.length);
+  for (let index = 0; index < binary.length; index += 1) bytes[index] = binary.charCodeAt(index);
+  return bytes;
+}
+
+function credentialToJSON(credential) {
+  const response = credential.response;
+  return {
+    id: credential.id,
+    rawId: bytesToBase64url(credential.rawId),
+    type: credential.type,
+    authenticatorAttachment: credential.authenticatorAttachment,
+    clientExtensionResults: credential.getClientExtensionResults(),
+    response: {
+      clientDataJSON: bytesToBase64url(response.clientDataJSON),
+      authenticatorData: response.authenticatorData ? bytesToBase64url(response.authenticatorData) : undefined,
+      signature: response.signature ? bytesToBase64url(response.signature) : undefined,
+      userHandle: response.userHandle ? bytesToBase64url(response.userHandle) : undefined,
+      attestationObject: response.attestationObject ? bytesToBase64url(response.attestationObject) : undefined,
+    },
+  };
+}
+
 export const Board = () => {
-  const [token, setToken] = useState(() => sessionStorage.getItem(TOKEN_KEY) || '');
   const [draft, setDraft] = useState('');
   const [payload, setPayload] = useState(null);
   const [error, setError] = useState('');
   const [locked, setLocked] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [passkey, setPasskey] = useState(false);
+  const [faceIdReady, setFaceIdReady] = useState(false);
+
+  const acceptBoard = (body) => {
+    setPasskey(Boolean(body.passkey));
+    setLocked(false);
+    setPayload(body);
+    setError('');
+  };
 
   useEffect(() => {
     let ignore = false;
+    if (window.PublicKeyCredential?.isUserVerifyingPlatformAuthenticatorAvailable) {
+      window.PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable()
+        .then((ready) => {
+          if (!ignore) setFaceIdReady(Boolean(ready));
+        })
+        .catch(() => {});
+    }
 
-    const load = async () => {
-      setLoading(true);
-      setError('');
-      const headers = token ? { Authorization: `Bearer ${token}` } : {};
-      const response = await fetch('/api/board', { headers });
-      if (response.status === 401) {
-        if (!ignore) {
+    fetch('/api/build-agents', { credentials: 'include' })
+      .then(async (response) => {
+        if (ignore) return;
+        if (response.status === 401) {
+          const body = await response.json().catch(() => ({}));
+          setPasskey(Boolean(body.passkey));
           setPayload(null);
           setLocked(true);
-          setError(token ? 'That token does not open the board.' : 'Enter the board token.');
+          setError('');
           setLoading(false);
+          return;
         }
-        return;
-      }
-      if (!response.ok) {
-        if (!ignore) {
+        if (!response.ok) {
           setPayload(null);
           setLocked(false);
           setError('The board could not load.');
           setLoading(false);
+          return;
         }
-        return;
-      }
-      const body = await response.json();
-      if (!ignore) {
-        setLocked(false);
-        setPayload(body);
+        acceptBoard(await response.json());
         setLoading(false);
-      }
-    };
-
-    load().catch(() => {
-      if (!ignore) {
-        setLocked(false);
-        setError('The board could not load.');
-        setLoading(false);
-      }
-    });
+      })
+      .catch(() => {
+        if (!ignore) {
+          setLocked(false);
+          setError('The board could not load.');
+          setLoading(false);
+        }
+      });
 
     return () => {
       ignore = true;
     };
-  }, [token]);
+  }, []);
 
-  const unlock = (event) => {
+  const unlock = async (event) => {
     event.preventDefault();
-    sessionStorage.setItem(TOKEN_KEY, draft);
-    setToken(draft);
+    setError('');
+    const response = await fetch('/api/build-agents/unlock', {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ password: draft }),
+    });
+    if (response.status === 401) {
+      setError('That password does not open this page.');
+      return;
+    }
+    if (!response.ok) {
+      setError('The board could not load.');
+      return;
+    }
+    acceptBoard(await response.json());
+  };
+
+  const useFaceId = async () => {
+    setError('');
+    if (!window.PublicKeyCredential) {
+      setError('This browser cannot use Face ID. Use the password.');
+      return;
+    }
+    const optionsResponse = await fetch('/api/build-agents/passkey/login/options', {
+      method: 'POST',
+      credentials: 'include',
+    });
+    if (optionsResponse.status === 404) {
+      setError('Face ID is not saved on this site yet. Open it with the password, then turn Face ID on.');
+      return;
+    }
+    if (!optionsResponse.ok) {
+      setError('Face ID could not start.');
+      return;
+    }
+    const options = await optionsResponse.json();
+    const credential = await navigator.credentials.get({
+      publicKey: {
+        ...options,
+        challenge: base64urlToBytes(options.challenge),
+        allowCredentials: (options.allowCredentials || []).map((item) => ({
+          ...item,
+          id: base64urlToBytes(item.id),
+        })),
+      },
+    });
+    const verify = await fetch('/api/build-agents/passkey/login/verify', {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(credentialToJSON(credential)),
+    });
+    if (!verify.ok) {
+      setError('Face ID did not open this page.');
+      return;
+    }
+    acceptBoard(await verify.json());
+  };
+
+  const saveFaceId = async () => {
+    setError('');
+    const optionsResponse = await fetch('/api/build-agents/passkey/register/options', {
+      method: 'POST',
+      credentials: 'include',
+    });
+    if (!optionsResponse.ok) {
+      setError('Face ID could not be saved.');
+      return;
+    }
+    const options = await optionsResponse.json();
+    const credential = await navigator.credentials.create({
+      publicKey: {
+        ...options,
+        challenge: base64urlToBytes(options.challenge),
+        user: { ...options.user, id: base64urlToBytes(options.user.id) },
+        excludeCredentials: (options.excludeCredentials || []).map((item) => ({
+          ...item,
+          id: base64urlToBytes(item.id),
+        })),
+      },
+    });
+    const verify = await fetch('/api/build-agents/passkey/register/verify', {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(credentialToJSON(credential)),
+    });
+    if (!verify.ok) {
+      setError('Face ID was not saved.');
+      return;
+    }
+    setPasskey(true);
   };
 
   return (
@@ -72,7 +202,7 @@ export const Board = () => {
       <header className="border-b border-white/10">
         <div className="max-w-5xl mx-auto px-6 py-6 flex items-center justify-between">
           <a href="/" className="text-sm text-gray-400 hover:text-white">Willem Himpe</a>
-          <p className="text-xs uppercase tracking-[0.2em] text-gray-500">Board</p>
+          <p className="text-xs uppercase tracking-[0.2em] text-gray-500">Build</p>
         </div>
       </header>
 
@@ -88,18 +218,38 @@ export const Board = () => {
         {error && !payload && !locked && <p className="text-gray-300">{error}</p>}
         {locked && !payload && (
           <form onSubmit={unlock} className="max-w-md space-y-4">
-            <p className="text-gray-300">{error}</p>
+            <p className="text-gray-300">Password, or Face ID on this device.</p>
+            {error && <p className="text-sm text-gray-400">{error}</p>}
             <input
               type="password"
               value={draft}
               onChange={(event) => setDraft(event.target.value)}
-              placeholder="Board token"
+              placeholder="Password"
+              autoComplete="current-password"
               className="w-full bg-white/5 border border-white/10 rounded-2xl px-4 py-3 outline-none"
             />
-            <button type="submit" className="bg-white text-black rounded-full px-5 py-2 text-sm font-medium">
-              Open
-            </button>
+            <div className="flex flex-wrap gap-3">
+              <button type="submit" className="bg-white text-black rounded-full px-5 py-2 text-sm font-medium">
+                Open with password
+              </button>
+              <button
+                type="button"
+                onClick={useFaceId}
+                className="rounded-full border border-white/15 px-5 py-2 text-sm font-medium"
+              >
+                Open with Face ID
+              </button>
+            </div>
           </form>
+        )}
+        {payload && !passkey && faceIdReady && (
+          <button
+            type="button"
+            onClick={saveFaceId}
+            className="rounded-full border border-white/15 px-5 py-2 text-sm"
+          >
+            Turn on Face ID for this device
+          </button>
         )}
 
         {payload && (

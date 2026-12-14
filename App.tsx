@@ -9,9 +9,14 @@ import { Contact } from './components/Contact';
 import { Board } from './components/Board';
 
 function App() {
-  const isBoard = window.location.pathname === '/board' || window.location.pathname === '/board/';
+  const path = window.location.pathname.replace(/\/$/, '') || '/';
 
-  if (isBoard) {
+  if (path === '/board') {
+    window.location.replace('/build-agents');
+    return null;
+  }
+
+  if (path === '/build-agents') {
     return <Board />;
   }
 
