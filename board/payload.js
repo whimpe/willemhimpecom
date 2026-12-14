@@ -13,7 +13,7 @@ export async function boardPayload() {
   });
 
   return {
-    authRequired: Boolean(process.env.BOARD_ACCESS_TOKEN),
+    authRequired: true,
     goals: LIFE_GOALS,
     agents: AGENT_LANES,
     connection: {
