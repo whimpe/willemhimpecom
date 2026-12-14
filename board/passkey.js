@@ -10,12 +10,36 @@ const PASSKEY = 'build_agents_passkey';
 const CHALLENGE = 'build_agents_challenge';
 const PASSKEY_MAX_AGE = 400 * 24 * 60 * 60;
 const CHALLENGE_MAX_AGE = 2 * 60;
-const usedChallenges = new Set();
+const usedChallenges = new Map();
+
+function pruneUsed(now = Date.now()) {
+  for (const [challenge, exp] of usedChallenges) {
+    if (exp <= now) usedChallenges.delete(challenge);
+  }
+}
+
+function challengeIsFresh(req, challenge) {
+  const stored = openPayload(readCookie(req, CHALLENGE));
+  if (!stored || stored.kind !== 'challenge' || stored.challenge !== challenge || stored.exp <= Date.now()) {
+    return false;
+  }
+  pruneUsed();
+  return !usedChallenges.has(challenge);
+}
 
 function consumeChallenge(challenge) {
+  pruneUsed();
   if (!challenge || usedChallenges.has(challenge)) return false;
-  usedChallenges.add(challenge);
+  usedChallenges.set(challenge, Date.now() + CHALLENGE_MAX_AGE * 1000);
   return true;
+}
+
+async function verifyOrNull(run) {
+  try {
+    return await run();
+  } catch {
+    return null;
+  }
 }
 
 function readPasskey(req) {
@@ -32,14 +56,6 @@ function rememberChallenge(req, res, challenge) {
     CHALLENGE_MAX_AGE,
     req,
   );
-}
-
-function challengeMatches(req, challenge) {
-  const stored = openPayload(readCookie(req, CHALLENGE));
-  if (!stored || stored.kind !== 'challenge' || stored.challenge !== challenge || stored.exp <= Date.now()) {
-    return false;
-  }
-  return consumeChallenge(challenge);
 }
 
 export function passkeyRegistered(req) {
@@ -74,15 +90,17 @@ export async function registrationOptions(req, res) {
 
 export async function registrationVerify(req, res, response) {
   const { origin, rpID } = clientContext(req);
-  const verification = await verifyRegistrationResponse({
+  const verification = await verifyOrNull(() => verifyRegistrationResponse({
     response,
-    expectedChallenge: (challenge) => challengeMatches(req, challenge),
+    expectedChallenge: (challenge) => challengeIsFresh(req, challenge),
     expectedOrigin: origin,
     expectedRPID: rpID,
     requireUserVerification: true,
-  });
+  }));
+  if (!verification?.verified) return false;
+  const stored = openPayload(readCookie(req, CHALLENGE));
+  if (!stored || !consumeChallenge(stored.challenge)) return false;
   clearCookie(res, CHALLENGE, req);
-  if (!verification.verified) return false;
   const credential = verification.registrationInfo.credential;
   writeCookie(res, PASSKEY, signPayload({
     kind: 'passkey',
@@ -111,9 +129,9 @@ export async function authenticationVerify(req, res, response) {
   const existing = readPasskey(req);
   if (!existing) return false;
   const { origin, rpID } = clientContext(req);
-  const verification = await verifyAuthenticationResponse({
+  const verification = await verifyOrNull(() => verifyAuthenticationResponse({
     response,
-    expectedChallenge: (challenge) => challengeMatches(req, challenge),
+    expectedChallenge: (challenge) => challengeIsFresh(req, challenge),
     expectedOrigin: origin,
     expectedRPID: rpID,
     requireUserVerification: true,
@@ -123,9 +141,11 @@ export async function authenticationVerify(req, res, response) {
       counter: existing.counter || 0,
       transports: existing.transports,
     },
-  });
+  }));
+  if (!verification?.verified) return false;
+  const stored = openPayload(readCookie(req, CHALLENGE));
+  if (!stored || !consumeChallenge(stored.challenge)) return false;
   clearCookie(res, CHALLENGE, req);
-  if (!verification.verified) return false;
   writeCookie(res, PASSKEY, signPayload({
     ...existing,
     kind: 'passkey',
