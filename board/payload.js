@@ -1,15 +1,12 @@
 import { connectSources } from './channels.js';
 import { AGENT_LANES, LIFE_GOALS } from './goals.js';
 import { loadSourceRows } from './posthog.js';
-import { personalVisitsSince } from './visits.js';
 
 export async function boardPayload() {
   const sources = await loadSourceRows();
-  const since = Date.now() - 30 * 24 * 60 * 60 * 1000;
   const connection = connectSources({
     pageviews: sources.pageviews,
     demos: sources.demos,
-    personal: personalVisitsSince(since),
   });
 
   return {

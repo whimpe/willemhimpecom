@@ -12,9 +12,6 @@ export default defineConfig(({ mode }) => {
           '/api/board': {
             target: 'http://127.0.0.1:8080',
           },
-          '/api/visit': {
-            target: 'http://127.0.0.1:8080',
-          },
           '/api/podcast-feed': {
             target: 'https://anchor.fm',
             changeOrigin: true,

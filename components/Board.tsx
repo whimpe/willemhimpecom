@@ -11,6 +11,7 @@ export const Board = () => {
   const [draft, setDraft] = useState('');
   const [payload, setPayload] = useState(null);
   const [error, setError] = useState('');
+  const [locked, setLocked] = useState(false);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -24,6 +25,7 @@ export const Board = () => {
       if (response.status === 401) {
         if (!ignore) {
           setPayload(null);
+          setLocked(true);
           setError(token ? 'That token does not open the board.' : 'Enter the board token.');
           setLoading(false);
         }
@@ -31,6 +33,8 @@ export const Board = () => {
       }
       if (!response.ok) {
         if (!ignore) {
+          setPayload(null);
+          setLocked(false);
           setError('The board could not load.');
           setLoading(false);
         }
@@ -38,6 +42,7 @@ export const Board = () => {
       }
       const body = await response.json();
       if (!ignore) {
+        setLocked(false);
         setPayload(body);
         setLoading(false);
       }
@@ -45,6 +50,7 @@ export const Board = () => {
 
     load().catch(() => {
       if (!ignore) {
+        setLocked(false);
         setError('The board could not load.');
         setLoading(false);
       }
@@ -79,7 +85,8 @@ export const Board = () => {
         </section>
 
         {loading && <p className="text-gray-500">Loading the last 30 days.</p>}
-        {error && !payload && (
+        {error && !payload && !locked && <p className="text-gray-300">{error}</p>}
+        {locked && !payload && (
           <form onSubmit={unlock} className="max-w-md space-y-4">
             <p className="text-gray-300">{error}</p>
             <input
@@ -131,7 +138,6 @@ export const Board = () => {
                       <th className="px-4 py-3 font-medium">Channel</th>
                       <th className="px-4 py-3 font-medium">Marketing</th>
                       <th className="px-4 py-3 font-medium">Product</th>
-                      <th className="px-4 py-3 font-medium">This site</th>
                       <th className="px-4 py-3 font-medium">Demos</th>
                     </tr>
                   </thead>
@@ -141,7 +147,6 @@ export const Board = () => {
                         <td className="px-4 py-3">{row.label}</td>
                         <td className="px-4 py-3 tabular-nums">{formatCount(row.marketing)}</td>
                         <td className="px-4 py-3 tabular-nums">{formatCount(row.product)}</td>
-                        <td className="px-4 py-3 tabular-nums">{formatCount(row.personal)}</td>
                         <td className="px-4 py-3 tabular-nums">{formatCount(row.demos)}</td>
                       </tr>
                     ))}
@@ -149,7 +154,7 @@ export const Board = () => {
                 </table>
               </div>
               <p className="text-sm text-gray-500">
-                Marketing is relivo.io. Product is events.relivo.app. Both are collected by the Relivo site in PostHog. This site is willemhimpe.com, counted from visits that land here.
+                Marketing is relivo.io. Product is events.relivo.app. Both come from the Relivo PostHog project. This site joins that table when its pageviews are in the same project.
               </p>
             </section>
 

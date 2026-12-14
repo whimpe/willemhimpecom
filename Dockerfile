@@ -30,8 +30,9 @@ RUN npm install --omit=dev
 # Copy built frontend from build stage
 COPY --from=build /app/dist ./dist
 
-# Copy server file
+# Copy server and the board modules it imports
 COPY server.js ./
+COPY board ./board
 
 # Cloud Run uses port 8080
 EXPOSE 8080

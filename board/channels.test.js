@@ -10,6 +10,9 @@ test('social domains land on the right channel', () => {
   assert.equal(classifyDomain('youtu.be').id, 'youtube');
   assert.equal(classifyDomain('$direct').id, 'direct');
   assert.equal(classifyDomain('www.google.com').id, 'search');
+  assert.equal(classifyDomain('mail.google.com').id, 'events');
+  assert.equal(classifyDomain('notlinkedin.com').id, 'events');
+  assert.equal(classifyDomain('mobile.x.com').id, 'x');
   assert.equal(classifyDomain('resourcingtomorrow.com').kind, 'events');
   assert.equal(siteOf('events.relivo.app'), 'product');
   assert.equal(siteOf('relivo.io'), 'marketing');

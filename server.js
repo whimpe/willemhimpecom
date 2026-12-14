@@ -4,7 +4,6 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import { bearerToken, tokenMatches } from './board/auth.js';
 import { boardPayload } from './board/payload.js';
-import { recordVisit } from './board/visits.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -16,27 +15,8 @@ if (process.env.SENDGRID_API_KEY) {
   sgMail.setApiKey(process.env.SENDGRID_API_KEY);
 }
 
-const visitHits = new Map();
-
 function boardAuthorized(req) {
   return tokenMatches(process.env.BOARD_ACCESS_TOKEN, bearerToken(req.get('authorization')));
-}
-
-function allowVisit(ip) {
-  const now = Date.now();
-  const recent = (visitHits.get(ip) || []).filter((time) => now - time < 60_000);
-  if (recent.length >= 20) {
-    visitHits.set(ip, recent);
-    return false;
-  }
-  recent.push(now);
-  visitHits.set(ip, recent);
-  if (visitHits.size > 2000) {
-    for (const [key, times] of visitHits) {
-      if (times.every((time) => now - time >= 60_000)) visitHits.delete(key);
-    }
-  }
-  return true;
 }
 
 // Middleware
@@ -55,16 +35,6 @@ app.get('/api/board', async (req, res) => {
     console.error('Board error:', error);
     res.status(500).json({ error: 'Failed to load the board' });
   }
-});
-
-app.post('/api/visit', (req, res) => {
-  const ip = req.ip || req.socket?.remoteAddress || 'unknown';
-  if (!allowVisit(ip)) return res.status(429).end();
-
-  const referrer = typeof req.body?.referrer === 'string' ? req.body.referrer : '';
-  const page = typeof req.body?.page === 'string' ? req.body.page : '/';
-  recordVisit({ referrer, page });
-  res.status(204).end();
 });
 
 // Serve static files from the dist folder

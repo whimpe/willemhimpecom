@@ -3,29 +3,63 @@ import { SNAPSHOT } from './snapshot.js';
 const PROJECT_ID = process.env.POSTHOG_PROJECT_ID || '23249';
 const HOST = (process.env.POSTHOG_HOST || 'https://eu.posthog.com').replace(/\/$/, '');
 
+const CHANNEL = `
+multiIf(
+  domain = '' OR domain = '$direct', 'direct',
+  domain = 'google.com' OR match(domain, '^google\\\\.[a-z]{2,3}(\\\\.[a-z]{2})?$'), 'search',
+  domain = 'bing.com' OR endsWith(domain, '.bing.com'), 'search',
+  domain = 'duckduckgo.com' OR endsWith(domain, '.duckduckgo.com'), 'search',
+  domain = 'ecosia.org' OR endsWith(domain, '.ecosia.org'), 'search',
+  domain = 'search.yahoo.com' OR endsWith(domain, '.search.yahoo.com'), 'search',
+  domain = 'linkedin.com' OR endsWith(domain, '.linkedin.com') OR domain = 'lnkd.in' OR endsWith(domain, '.lnkd.in'), 'linkedin',
+  domain = 'instagram.com' OR endsWith(domain, '.instagram.com'), 'instagram',
+  domain = 'facebook.com' OR endsWith(domain, '.facebook.com') OR domain = 'fb.com' OR endsWith(domain, '.fb.com') OR domain = 'fb.me' OR endsWith(domain, '.fb.me'), 'facebook',
+  domain = 'tiktok.com' OR endsWith(domain, '.tiktok.com'), 'tiktok',
+  domain = 'youtube.com' OR endsWith(domain, '.youtube.com') OR domain = 'youtu.be' OR endsWith(domain, '.youtu.be'), 'youtube',
+  domain = 'x.com' OR endsWith(domain, '.x.com') OR domain = 't.co' OR endsWith(domain, '.t.co') OR domain = 'twitter.com' OR endsWith(domain, '.twitter.com'), 'x',
+  'other'
+)`
+
+const CANONICAL_DOMAIN = {
+  linkedin: 'linkedin.com',
+  instagram: 'instagram.com',
+  facebook: 'facebook.com',
+  tiktok: 'tiktok.com',
+  youtube: 'youtube.com',
+  x: 'x.com',
+  direct: '$direct',
+  search: 'google.com',
+  other: 'other.example',
+};
+
 const PAGEVIEW_QUERY = `
-SELECT properties.$host AS host, properties.$referring_domain AS domain, count() AS views
-FROM events
-WHERE event = '$pageview'
-  AND timestamp >= now() - INTERVAL 30 DAY
-  AND (
-    properties.$host = 'relivo.io'
-    OR properties.$host = 'www.relivo.io'
-    OR properties.$host = 'events.relivo.app'
-  )
-GROUP BY host, domain
-ORDER BY views DESC
-LIMIT 200
+SELECT host, ${CHANNEL} AS channel, sum(views) AS views
+FROM (
+  SELECT
+    properties.$host AS host,
+    replaceRegexpOne(ifNull(properties.$referring_domain, ''), '^www\\\\.', '') AS domain,
+    count() AS views
+  FROM events
+  WHERE event = '$pageview'
+    AND timestamp >= now() - INTERVAL 30 DAY
+    AND properties.$host IN ('relivo.io', 'www.relivo.io', 'events.relivo.app', 'willemhimpe.com', 'www.willemhimpe.com')
+  GROUP BY host, domain
+)
+GROUP BY host, channel
 `;
 
 const DEMO_QUERY = `
-SELECT properties.$referring_domain AS domain, count() AS views
-FROM events
-WHERE event = 'demo_clicked'
-  AND timestamp >= now() - INTERVAL 30 DAY
-GROUP BY domain
-ORDER BY views DESC
-LIMIT 50
+SELECT ${CHANNEL} AS channel, sum(views) AS views
+FROM (
+  SELECT
+    replaceRegexpOne(ifNull(properties.$referring_domain, ''), '^www\\\\.', '') AS domain,
+    count() AS views
+  FROM events
+  WHERE event = 'demo_clicked'
+    AND timestamp >= now() - INTERVAL 30 DAY
+  GROUP BY domain
+)
+GROUP BY channel
 `;
 
 async function hogql(query) {
@@ -67,13 +101,13 @@ export async function loadSourceRows() {
     source: 'posthog',
     asOf: today,
     rangeLabel: 'Last 30 days',
-    pageviews: pageviews.map(([host, domain, views]) => ({
+    pageviews: pageviews.map(([host, channel, views]) => ({
       host: String(host || ''),
-      domain: String(domain || '$direct'),
+      domain: CANONICAL_DOMAIN[channel] || 'other.example',
       views: Number(views) || 0,
     })),
-    demos: demos.map(([domain, views]) => ({
-      domain: String(domain || '$direct'),
+    demos: demos.map(([channel, views]) => ({
+      domain: CANONICAL_DOMAIN[channel] || 'other.example',
       views: Number(views) || 0,
     })),
   };

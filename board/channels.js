@@ -1,15 +1,23 @@
+function hostIs(domain, root) {
+  return domain === root || domain.endsWith(`.${root}`);
+}
+
 const SOCIAL = [
-  { id: 'linkedin', label: 'LinkedIn', kind: 'social', match: (domain) => domain.includes('linkedin.com') || domain === 'lnkd.in' },
-  { id: 'instagram', label: 'Instagram', kind: 'social', match: (domain) => domain.includes('instagram.com') },
-  { id: 'facebook', label: 'Facebook', kind: 'social', match: (domain) => domain.includes('facebook.com') || domain === 'fb.com' || domain === 'fb.me' },
-  { id: 'tiktok', label: 'TikTok', kind: 'social', match: (domain) => domain.includes('tiktok.com') },
-  { id: 'youtube', label: 'YouTube', kind: 'social', match: (domain) => domain.includes('youtube.com') || domain === 'youtu.be' },
-  { id: 'x', label: 'X', kind: 'social', match: (domain) => domain === 'x.com' || domain === 't.co' || domain.includes('twitter.com') },
+  { id: 'linkedin', label: 'LinkedIn', kind: 'social', roots: ['linkedin.com', 'lnkd.in'] },
+  { id: 'instagram', label: 'Instagram', kind: 'social', roots: ['instagram.com'] },
+  { id: 'facebook', label: 'Facebook', kind: 'social', roots: ['facebook.com', 'fb.com', 'fb.me'] },
+  { id: 'tiktok', label: 'TikTok', kind: 'social', roots: ['tiktok.com'] },
+  { id: 'youtube', label: 'YouTube', kind: 'social', roots: ['youtube.com', 'youtu.be'] },
+  { id: 'x', label: 'X', kind: 'social', roots: ['x.com', 't.co', 'twitter.com'] },
 ];
 
-const SEARCH = ['google.', 'bing.com', 'duckduckgo.com', 'search.yahoo', 'ecosia.org'];
-
 const RELIVO = ['relivo.io', 'relivo.app', 'getrelivo.io'];
+
+function isSearch(domain) {
+  if (domain === 'google.com' || /^google\.[a-z]{2,3}(\.[a-z]{2})?$/.test(domain)) return true;
+  if (hostIs(domain, 'bing.com') || hostIs(domain, 'duckduckgo.com') || hostIs(domain, 'ecosia.org')) return true;
+  return domain === 'search.yahoo.com' || domain.endsWith('.search.yahoo.com');
+}
 
 export function hostnameOf(value) {
   const raw = String(value || '').trim().toLowerCase();
@@ -26,12 +34,10 @@ export function classifyDomain(value) {
   const domain = hostnameOf(value);
   if (!domain) return { id: 'direct', label: 'Direct', kind: 'direct' };
 
-  const social = SOCIAL.find((channel) => channel.match(domain));
+  const social = SOCIAL.find((channel) => channel.roots.some((root) => hostIs(domain, root)));
   if (social) return { id: social.id, label: social.label, kind: 'social' };
 
-  if (SEARCH.some((needle) => domain.includes(needle))) {
-    return { id: 'search', label: 'Search', kind: 'search' };
-  }
+  if (isSearch(domain)) return { id: 'search', label: 'Search', kind: 'search' };
 
   if (RELIVO.some((owned) => domain === owned || domain.endsWith(`.${owned}`))) {
     return { id: 'relivo', label: 'Relivo', kind: 'relivo' };

@@ -24,7 +24,7 @@ steps:
       - --image=${_AR_HOSTNAME}/${_AR_PROJECT_ID}/${_AR_REPOSITORY}/${_SERVICE_NAME}:${SHORT_SHA}
       - --region=${_DEPLOY_REGION}
       - --platform=${_PLATFORM}
-      - --set-env-vars=SENDGRID_API_KEY=${_SENDGRID_API_KEY}
+      - --update-env-vars=SENDGRID_API_KEY=${_SENDGRID_API_KEY}
       - --quiet
 
 images:
