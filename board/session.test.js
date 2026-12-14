@@ -4,10 +4,16 @@ import { openPayload, readCookie, sessionValid, signPayload } from './session.js
 
 test('a signed session works without server memory', () => {
   process.env.BOARD_ACCESS_TOKEN = 'secret';
-  const token = signPayload({ exp: Date.now() + 60_000 });
+  const token = signPayload({ kind: 'session', exp: Date.now() + 60_000 });
   assert.equal(sessionValid(token), true);
   assert.equal(sessionValid(`${token}x`), false);
   assert.equal(openPayload('not-a-token'), null);
+});
+
+test('a challenge cookie is not a session', () => {
+  process.env.BOARD_ACCESS_TOKEN = 'secret';
+  const challenge = signPayload({ kind: 'challenge', challenge: 'abc', exp: Date.now() + 60_000 });
+  assert.equal(sessionValid(challenge), false);
 });
 
 test('a broken cookie does not throw', () => {

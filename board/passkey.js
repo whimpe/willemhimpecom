@@ -9,11 +9,18 @@ import { clearCookie, openPayload, readCookie, signPayload, writeCookie } from '
 const PASSKEY = 'build_agents_passkey';
 const CHALLENGE = 'build_agents_challenge';
 const PASSKEY_MAX_AGE = 400 * 24 * 60 * 60;
-const CHALLENGE_MAX_AGE = 5 * 60;
+const CHALLENGE_MAX_AGE = 2 * 60;
+const usedChallenges = new Set();
+
+function consumeChallenge(challenge) {
+  if (!challenge || usedChallenges.has(challenge)) return false;
+  usedChallenges.add(challenge);
+  return true;
+}
 
 function readPasskey(req) {
   const stored = openPayload(readCookie(req, PASSKEY));
-  if (!stored || !stored.id || !stored.publicKey) return null;
+  if (!stored || stored.kind !== 'passkey' || !stored.id || !stored.publicKey) return null;
   return stored;
 }
 
@@ -21,14 +28,17 @@ function rememberChallenge(res, challenge) {
   writeCookie(
     res,
     CHALLENGE,
-    signPayload({ challenge, exp: Date.now() + CHALLENGE_MAX_AGE * 1000 }),
+    signPayload({ kind: 'challenge', challenge, exp: Date.now() + CHALLENGE_MAX_AGE * 1000 }),
     CHALLENGE_MAX_AGE,
   );
 }
 
 function challengeMatches(req, challenge) {
   const stored = openPayload(readCookie(req, CHALLENGE));
-  return Boolean(stored && stored.challenge === challenge && stored.exp > Date.now());
+  if (!stored || stored.kind !== 'challenge' || stored.challenge !== challenge || stored.exp <= Date.now()) {
+    return false;
+  }
+  return consumeChallenge(challenge);
 }
 
 export function passkeyRegistered(req) {
@@ -74,6 +84,7 @@ export async function registrationVerify(req, res, response) {
   if (!verification.verified) return false;
   const credential = verification.registrationInfo.credential;
   writeCookie(res, PASSKEY, signPayload({
+    kind: 'passkey',
     id: credential.id,
     publicKey: Buffer.from(credential.publicKey).toString('base64url'),
     counter: credential.counter,
@@ -116,6 +127,7 @@ export async function authenticationVerify(req, res, response) {
   if (!verification.verified) return false;
   writeCookie(res, PASSKEY, signPayload({
     ...existing,
+    kind: 'passkey',
     counter: verification.authenticationInfo.newCounter,
   }), PASSKEY_MAX_AGE);
   return true;

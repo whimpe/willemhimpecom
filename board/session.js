@@ -60,11 +60,16 @@ export function clearCookie(res, name) {
 }
 
 export function issueSession(res) {
-  const token = signPayload({ exp: Date.now() + MAX_AGE_MS });
+  const token = signPayload({ kind: 'session', exp: Date.now() + MAX_AGE_MS });
   writeCookie(res, COOKIE, token, MAX_AGE_MS / 1000);
 }
 
 export function sessionValid(token) {
   const payload = openPayload(token);
-  return Boolean(payload && typeof payload.exp === 'number' && payload.exp > Date.now());
+  return Boolean(
+    payload &&
+    payload.kind === 'session' &&
+    typeof payload.exp === 'number' &&
+    payload.exp > Date.now(),
+  );
 }
