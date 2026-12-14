@@ -93,6 +93,7 @@ export async function loadSourceRows() {
       rangeLabel: SNAPSHOT.rangeLabel,
       pageviews: SNAPSHOT.pageviews,
       demos: SNAPSHOT.demos,
+      includesPersonal: false,
     };
   }
 
@@ -103,6 +104,7 @@ export async function loadSourceRows() {
     source: 'posthog',
     asOf: today,
     rangeLabel: 'Last 30 days',
+    includesPersonal: true,
     pageviews: pageviews.map(([host, channel, views]) => ({
       host: String(host || ''),
       domain: CANONICAL_DOMAIN[channel] || 'other.example',

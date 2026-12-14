@@ -19,6 +19,7 @@ export async function boardPayload() {
       rangeLabel: sources.rangeLabel,
       rows: connection.rows,
       improve: connection.improve,
+      includesPersonal: Boolean(sources.includesPersonal),
       note: sources.source === 'snapshot'
         ? 'Read from the Relivo PostHog project. Set POSTHOG_PERSONAL_API_KEY on the server to keep this live.'
         : 'Live from the Relivo PostHog project, the same project relivo.io writes to.',
