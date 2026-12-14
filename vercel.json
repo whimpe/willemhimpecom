@@ -1,0 +1,8 @@
+{
+  "rewrites": [
+    { "source": "/board", "destination": "/index.html" },
+    { "source": "/board/", "destination": "/index.html" },
+    { "source": "/build-agents", "destination": "/index.html" },
+    { "source": "/build-agents/", "destination": "/index.html" }
+  ]
+}

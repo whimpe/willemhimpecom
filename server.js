@@ -2,16 +2,14 @@ import express from 'express';
 import sgMail from '@sendgrid/mail';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { bearerToken, createAttemptLimiter, tokenMatches } from './board/auth.js';
-import { boardPayload } from './board/payload.js';
 import {
-  authenticationOptions,
-  authenticationVerify,
-  passkeyRegistered,
-  registrationOptions,
-  registrationVerify,
-} from './board/passkey.js';
-import { issueSession, readCookie, sessionValid } from './board/session.js';
+  passkeyLoginOptions,
+  passkeyLoginVerify,
+  passkeyRegisterOptions,
+  passkeyRegisterVerify,
+  sendBoard,
+  unlockBoard,
+} from './board/http.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -24,84 +22,15 @@ if (process.env.SENDGRID_API_KEY) {
   sgMail.setApiKey(process.env.SENDGRID_API_KEY);
 }
 
-const allowUnlock = createAttemptLimiter({ limit: 8, windowMs: 60_000 });
-
-function clientAddress(req) {
-  return req.ip || 'unknown';
-}
-
-function openBoard(req, res) {
-  if (sessionValid(readCookie(req))) return true;
-  const presented = bearerToken(req.get('authorization'));
-  if (tokenMatches(process.env.BOARD_ACCESS_TOKEN, presented)) return true;
-  if (presented && !allowUnlock(clientAddress(req))) {
-    res.status(429).json({ error: 'Too many attempts' });
-    return false;
-  }
-  res.status(401).json({ error: 'Unauthorized', passkey: passkeyRegistered(req) });
-  return false;
-}
-
-function guard(handler) {
-  return (req, res) => {
-    Promise.resolve(handler(req, res)).catch((error) => {
-      console.error(error);
-      if (!res.headersSent) res.status(400).json({ error: 'Request failed' });
-    });
-  };
-}
-
-// Middleware
 app.use(express.json({ limit: '20kb' }));
 
-async function sendBoard(req, res) {
-  if (!openBoard(req, res)) return;
-
-  const payload = await boardPayload();
-  res.set('Cache-Control', 'no-store');
-  res.json({ ...payload, passkey: passkeyRegistered(req) });
-}
-
-app.get('/api/board', guard(sendBoard));
-app.get('/api/build-agents', guard(sendBoard));
-
-app.post('/api/build-agents/unlock', guard(async (req, res) => {
-  const password = typeof req.body?.password === 'string' ? req.body.password : '';
-  if (!tokenMatches(process.env.BOARD_ACCESS_TOKEN, password)) {
-    if (!allowUnlock(clientAddress(req))) return res.status(429).json({ error: 'Too many attempts' });
-    return res.status(401).json({ error: 'Unauthorized', passkey: passkeyRegistered(req) });
-  }
-
-  issueSession(req, res);
-  const payload = await boardPayload();
-  res.json({ ...payload, passkey: passkeyRegistered(req) });
-}));
-
-app.post('/api/build-agents/passkey/register/options', guard(async (req, res) => {
-  if (!openBoard(req, res)) return;
-  res.json(await registrationOptions(req, res));
-}));
-
-app.post('/api/build-agents/passkey/register/verify', guard(async (req, res) => {
-  if (!openBoard(req, res)) return;
-  const ok = await registrationVerify(req, res, req.body);
-  if (!ok) return res.status(400).json({ error: 'Face ID was not saved' });
-  res.json({ passkey: true });
-}));
-
-app.post('/api/build-agents/passkey/login/options', guard(async (req, res) => {
-  const options = await authenticationOptions(req, res);
-  if (!options) return res.status(404).json({ error: 'Face ID is not set up on this site yet' });
-  res.json(options);
-}));
-
-app.post('/api/build-agents/passkey/login/verify', guard(async (req, res) => {
-  const ok = await authenticationVerify(req, res, req.body);
-  if (!ok) return res.status(401).json({ error: 'Face ID did not open the board' });
-  issueSession(req, res);
-  const payload = await boardPayload();
-  res.json({ ...payload, passkey: true });
-}));
+app.get('/api/board', sendBoard);
+app.get('/api/build-agents', sendBoard);
+app.post('/api/build-agents/unlock', unlockBoard);
+app.post('/api/build-agents/passkey/register/options', passkeyRegisterOptions);
+app.post('/api/build-agents/passkey/register/verify', passkeyRegisterVerify);
+app.post('/api/build-agents/passkey/login/options', passkeyLoginOptions);
+app.post('/api/build-agents/passkey/login/verify', passkeyLoginVerify);
 
 // Serve static files from the dist folder
 app.use(express.static(path.join(__dirname, 'dist')));
