@@ -52,16 +52,17 @@ export const Hero: React.FC = () => {
             </Reveal>
 
             <Reveal width="100%" direction="up" delay={0.2}>
-              <h1 className="text-4xl md:text-8xl font-bold tracking-tighter text-transparent bg-clip-text bg-gradient-to-b from-white to-white/60 pb-2 leading-[1.05] max-w-4xl mx-auto px-4">
-                I Build. Sell. Scale.
+              <h1 className="text-4xl md:text-6xl font-bold tracking-tighter text-transparent bg-clip-text bg-gradient-to-b from-white to-white/60 pb-2 leading-[1.05] max-w-4xl mx-auto px-4">
+                Personalize the event
+                <br />
+                experience to the max.
               </h1>
             </Reveal>
 
             <Reveal width="100%" direction="up" delay={0.3}>
               <p className="max-w-2xl mx-auto text-lg md:text-xl text-gray-400 font-light leading-relaxed px-4">
-                  Founder of <span className="text-white font-medium">Relivo</span>. 
-                  Host of the <span className="text-white font-medium">Unquestioned Podcast</span>. 
-                  Developing the intersection of AI and human experience.
+                  I am <span className="text-white font-medium">Willem Himpe</span>, founder of <span className="text-white font-medium">Relivo</span>.
+                  I sell at Mendix and host the <span className="text-white font-medium">Unquestioned Podcast</span>.
               </p>
             </Reveal>
 
