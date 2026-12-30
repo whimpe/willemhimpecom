@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { ArrowUpRight, CheckCircle2, Loader2, Mail } from 'lucide-react';
 import { Reveal } from './ui/Reveal';
 import { newsletterIssues } from '../content/newsletters';
@@ -14,35 +14,32 @@ const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 export const Newsletter: React.FC = () => {
   const [state, setState] = useState<FormState>({ status: 'idle' });
   const [emailError, setEmailError] = useState('');
+  const submittingRef = useRef(false);
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (state.status === 'submitting') return;
+    if (submittingRef.current) return;
 
     const form = event.currentTarget;
     const formData = new FormData(form);
     const email = String(formData.get('email') ?? '').trim();
-    const website = String(formData.get('website') ?? '').trim();
-
-    if (website) {
-      setState({ status: 'success' });
-      form.reset();
-      return;
-    }
+    const hpConfirm = String(formData.get('hp_confirm') ?? '').trim();
 
     if (!EMAIL_REGEX.test(email)) {
       setEmailError('Please enter a valid email.');
+      setState({ status: 'idle' });
       return;
     }
 
     setEmailError('');
+    submittingRef.current = true;
     setState({ status: 'submitting' });
 
     try {
       const response = await fetch('/api/newsletter', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email }),
+        body: JSON.stringify({ email, hp_confirm: hpConfirm }),
       });
 
       if (!response.ok) {
@@ -56,6 +53,8 @@ export const Newsletter: React.FC = () => {
         status: 'error',
         message: 'Something went wrong. Email willem@relivo.io and I will add you.',
       });
+    } finally {
+      submittingRef.current = false;
     }
   };
 
@@ -130,8 +129,8 @@ export const Newsletter: React.FC = () => {
                     </div>
                     <div className="absolute left-[-9999px] h-0 w-0 overflow-hidden" aria-hidden="true">
                       <label>
-                        Website
-                        <input type="text" name="website" tabIndex={-1} autoComplete="off" />
+                        Confirm
+                        <input type="text" name="hp_confirm" tabIndex={-1} autoComplete="off" />
                       </label>
                     </div>
                     {emailError ? <p className="text-sm text-red-400">{emailError}</p> : null}

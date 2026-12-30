@@ -73,9 +73,9 @@ const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 app.post('/api/newsletter', async (req, res) => {
   const email = typeof req.body?.email === 'string' ? req.body.email.trim() : '';
-  const website = typeof req.body?.website === 'string' ? req.body.website.trim() : '';
+  const hpConfirm = typeof req.body?.hp_confirm === 'string' ? req.body.hp_confirm.trim() : '';
 
-  if (website) {
+  if (hpConfirm) {
     return res.json({ ok: true });
   }
 
@@ -93,7 +93,8 @@ app.post('/api/newsletter', async (req, res) => {
         text: `New newsletter subscriber: ${email}`,
       });
     } catch (error) {
-      console.error('Newsletter signup email failed:', error);
+      console.error('Newsletter signup email failed:', { email, error });
+      return res.status(502).json({ error: 'Failed to record signup' });
     }
   } else {
     console.log(JSON.stringify({ type: 'newsletter_signup', email, ts: new Date().toISOString() }));

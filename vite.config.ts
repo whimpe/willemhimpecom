@@ -21,9 +21,9 @@ function newsletterDevApi(): Plugin {
           try {
             const payload = JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}');
             const email = typeof payload.email === 'string' ? payload.email.trim() : '';
-            const website = typeof payload.website === 'string' ? payload.website.trim() : '';
+            const hpConfirm = typeof payload.hp_confirm === 'string' ? payload.hp_confirm.trim() : '';
 
-            if (website) {
+            if (hpConfirm) {
               res.statusCode = 200;
               res.end(JSON.stringify({ ok: true }));
               return;

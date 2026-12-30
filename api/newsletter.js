@@ -15,9 +15,9 @@ export default async function handler(req, res) {
     }
   }
   const email = typeof body.email === 'string' ? body.email.trim() : '';
-  const website = typeof body.website === 'string' ? body.website.trim() : '';
+  const hpConfirm = typeof body.hp_confirm === 'string' ? body.hp_confirm.trim() : '';
 
-  if (website) {
+  if (hpConfirm) {
     return res.status(200).json({ ok: true });
   }
 
@@ -38,7 +38,8 @@ export default async function handler(req, res) {
         text: `New newsletter subscriber: ${email}`,
       });
     } catch (error) {
-      console.error('Newsletter signup email failed:', error);
+      console.error('Newsletter signup email failed:', { email, error });
+      return res.status(502).json({ error: 'Failed to record signup' });
     }
   } else {
     console.log(JSON.stringify({ type: 'newsletter_signup', email, ts: new Date().toISOString() }));
