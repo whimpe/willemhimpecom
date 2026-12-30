@@ -27,17 +27,17 @@ export const Hero: React.FC = () => {
   const opacity = useTransform(scrollY, [0, 300], [1, 0]);
 
   return (
-    <section className="relative h-screen w-full flex items-center justify-center overflow-hidden bg-black">
+    <section className="relative flex min-h-screen w-full items-center justify-center overflow-hidden bg-black px-0 pb-24 pt-28 md:pb-40">
       {/* Background Elements */}
       <motion.div 
         style={{ y: y1, opacity: 0.4 }}
-        className="absolute inset-0 bg-[radial-gradient(circle_at_center,_var(--tw-gradient-stops))] from-gray-800/30 via-black to-black" 
+        className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_center,_var(--tw-gradient-stops))] from-gray-800/30 via-black to-black" 
       />
       
       <div className="max-w-7xl mx-auto px-6 z-10 text-center flex flex-col items-center">
         <motion.div 
           style={{ opacity }}
-          className="space-y-8"
+          className="space-y-5 md:space-y-8"
         >
             <Reveal width="100%" direction="up" delay={0.1}>
               <div className="flex flex-wrap items-center justify-center gap-3 mb-4">
@@ -52,21 +52,22 @@ export const Hero: React.FC = () => {
             </Reveal>
 
             <Reveal width="100%" direction="up" delay={0.2}>
-              <h1 className="text-4xl md:text-8xl font-bold tracking-tighter text-transparent bg-clip-text bg-gradient-to-b from-white to-white/60 pb-2 leading-[1.05] max-w-4xl mx-auto px-4">
-                I Build. Sell. Scale.
+              <h1 className="text-4xl md:text-6xl font-bold tracking-tighter text-transparent bg-clip-text bg-gradient-to-b from-white to-white/60 pb-2 leading-[1.05] max-w-4xl mx-auto px-4">
+                Personalize the event
+                <br />
+                experience to the max.
               </h1>
             </Reveal>
 
             <Reveal width="100%" direction="up" delay={0.3}>
               <p className="max-w-2xl mx-auto text-lg md:text-xl text-gray-400 font-light leading-relaxed px-4">
-                  Founder of <span className="text-white font-medium">Relivo</span>. 
-                  Host of the <span className="text-white font-medium">Unquestioned Podcast</span>. 
-                  Developing the intersection of AI and human experience.
+                  I am <span className="text-white font-medium">Willem Himpe</span>, founder of <span className="text-white font-medium">Relivo</span>.
+                  I sell at Mendix and host the <span className="text-white font-medium">Unquestioned Podcast</span>.
               </p>
             </Reveal>
 
             <Reveal width="100%" direction="up" delay={0.4}>
-              <div className="flex flex-col sm:flex-row items-center justify-center gap-4 mt-8">
+              <div className="mt-4 flex flex-col items-center justify-center gap-3 sm:mt-8 sm:flex-row sm:gap-4">
                   <a href="#relivo" className="group w-full sm:w-auto bg-white text-black px-10 py-4 rounded-full font-bold text-sm flex items-center justify-center gap-2 transition-all hover:scale-105 active:scale-95 shadow-xl shadow-white/10">
                     <Play size={16} className="fill-black" strokeWidth={3} />
                     See Relivo
@@ -80,7 +81,7 @@ export const Hero: React.FC = () => {
         </motion.div>
       </div>
 
-      <div className="absolute bottom-0 left-0 right-0 h-32 bg-gradient-to-t from-black to-transparent z-20" />
+      <div className="pointer-events-none absolute bottom-0 left-0 right-0 z-20 h-16 bg-gradient-to-t from-black to-transparent md:h-32" />
     </section>
   );
 };
