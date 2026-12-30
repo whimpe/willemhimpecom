@@ -58,7 +58,7 @@ export const Newsletter: React.FC = () => {
   if (state.status === 'success') {
     return (
       <p className="text-sm leading-6 text-white/70">
-        You are on the list. I will send the next note to that inbox.
+        You are on the list. The next note arrives within two weeks.
       </p>
     );
   }
