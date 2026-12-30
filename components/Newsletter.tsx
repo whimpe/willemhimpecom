@@ -76,7 +76,7 @@ export const Newsletter: React.FC = () => {
           autoComplete="email"
           placeholder="you@company.com"
           aria-invalid={Boolean(emailError)}
-          className="min-w-0 flex-1 rounded-full border border-white/10 bg-black px-4 py-2.5 text-sm text-white placeholder:text-white/30 outline-none focus:border-white/30"
+          className="min-w-0 flex-1 rounded-full border border-white/10 bg-black px-4 py-2.5 text-base text-white placeholder:text-white/30 outline-none focus:border-white/30"
         />
         <button
           type="submit"
