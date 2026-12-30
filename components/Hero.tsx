@@ -27,7 +27,7 @@ export const Hero: React.FC = () => {
   const opacity = useTransform(scrollY, [0, 300], [1, 0]);
 
   return (
-    <section className="relative h-screen w-full flex items-center justify-center overflow-hidden bg-black">
+    <section className="relative flex min-h-screen w-full items-center justify-center bg-black px-0 pb-16 pt-28">
       {/* Background Elements */}
       <motion.div 
         style={{ y: y1, opacity: 0.4 }}
@@ -37,7 +37,7 @@ export const Hero: React.FC = () => {
       <div className="max-w-7xl mx-auto px-6 z-10 text-center flex flex-col items-center">
         <motion.div 
           style={{ opacity }}
-          className="space-y-8"
+          className="space-y-5 md:space-y-8"
         >
             <Reveal width="100%" direction="up" delay={0.1}>
               <div className="flex flex-wrap items-center justify-center gap-3 mb-4">
@@ -67,7 +67,7 @@ export const Hero: React.FC = () => {
             </Reveal>
 
             <Reveal width="100%" direction="up" delay={0.4}>
-              <div className="flex flex-col sm:flex-row items-center justify-center gap-4 mt-8">
+              <div className="mt-4 flex flex-col items-center justify-center gap-3 sm:mt-8 sm:flex-row sm:gap-4">
                   <a href="#relivo" className="group w-full sm:w-auto bg-white text-black px-10 py-4 rounded-full font-bold text-sm flex items-center justify-center gap-2 transition-all hover:scale-105 active:scale-95 shadow-xl shadow-white/10">
                     <Play size={16} className="fill-black" strokeWidth={3} />
                     See Relivo
@@ -81,7 +81,7 @@ export const Hero: React.FC = () => {
         </motion.div>
       </div>
 
-      <div className="absolute bottom-0 left-0 right-0 h-32 bg-gradient-to-t from-black to-transparent z-20" />
+      <div className="pointer-events-none absolute bottom-0 left-0 right-0 z-20 h-16 bg-gradient-to-t from-black to-transparent md:h-32" />
     </section>
   );
 };
