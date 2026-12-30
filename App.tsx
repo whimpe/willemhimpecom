@@ -5,6 +5,7 @@ import { Hero } from './components/Hero';
 import { About } from './components/About';
 import { Relivo } from './components/Relivo';
 import { Podcast } from './components/Podcast';
+import { Newsletter } from './components/Newsletter';
 import { Contact } from './components/Contact';
 import { Board } from './components/Board';
 
@@ -28,6 +29,7 @@ function App() {
         <About />
         <Relivo />
         <Podcast />
+        <Newsletter />
         <Contact />
       </main>
     </div>

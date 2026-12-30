@@ -1,6 +1,52 @@
 import path from 'path';
-import { defineConfig, loadEnv } from 'vite';
+import { defineConfig, loadEnv, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
+
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+function newsletterDevApi(): Plugin {
+  return {
+    name: 'newsletter-dev-api',
+    configureServer(server) {
+      server.middlewares.use('/api/newsletter', (req, res, next) => {
+        if (req.method !== 'POST') {
+          next();
+          return;
+        }
+
+        const chunks: Buffer[] = [];
+        req.on('data', (chunk) => chunks.push(Buffer.from(chunk)));
+        req.on('end', () => {
+          res.setHeader('Content-Type', 'application/json');
+          try {
+            const payload = JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}');
+            const email = typeof payload.email === 'string' ? payload.email.trim() : '';
+            const website = typeof payload.website === 'string' ? payload.website.trim() : '';
+
+            if (website) {
+              res.statusCode = 200;
+              res.end(JSON.stringify({ ok: true }));
+              return;
+            }
+
+            if (!EMAIL_REGEX.test(email) || email.length > 200) {
+              res.statusCode = 400;
+              res.end(JSON.stringify({ error: 'A valid email is required' }));
+              return;
+            }
+
+            console.log(JSON.stringify({ type: 'newsletter_signup', email, ts: new Date().toISOString() }));
+            res.statusCode = 200;
+            res.end(JSON.stringify({ ok: true }));
+          } catch {
+            res.statusCode = 400;
+            res.end(JSON.stringify({ error: 'Invalid JSON' }));
+          }
+        });
+      });
+    },
+  };
+}
 
 export default defineConfig(({ mode }) => {
     const env = loadEnv(mode, '.', '');
@@ -22,7 +68,7 @@ export default defineConfig(({ mode }) => {
           },
         },
       },
-      plugins: [react()],
+      plugins: [react(), newsletterDevApi()],
       define: {
         'process.env.API_KEY': JSON.stringify(env.GEMINI_API_KEY),
         'process.env.GEMINI_API_KEY': JSON.stringify(env.GEMINI_API_KEY),

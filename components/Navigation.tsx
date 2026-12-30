@@ -1,4 +1,3 @@
-
 import React, { useState, useEffect } from 'react';
 import { Menu, X, ArrowRight, Linkedin, Instagram, Mail, Youtube } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -8,6 +7,7 @@ const navItems: NavItem[] = [
   { label: 'About', href: '#about' },
   { label: 'Relivo', href: '#relivo' },
   { label: 'Podcast', href: '#podcast' },
+  { label: 'Newsletter', href: '#newsletter' },
   { label: 'Contact', href: '#contact' },
 ];
 
@@ -71,8 +71,8 @@ export const Navigation: React.FC<NavigationProps> = () => {
             : 'bg-transparent py-6'
         }`}
       >
-        <div className="max-w-7xl mx-auto px-6 md:px-12 flex items-center justify-between">
-          <div className="flex items-center gap-8">
+        <div className="max-w-7xl mx-auto px-6 md:px-12 grid grid-cols-[1fr_auto] md:grid-cols-[1fr_auto_1fr] items-center gap-4">
+          <div className="flex items-center gap-6 justify-self-start">
             <button 
               onClick={() => handleNavClick('#')}
               className="text-xl font-semibold tracking-tight z-50 relative text-white"
@@ -84,8 +84,8 @@ export const Navigation: React.FC<NavigationProps> = () => {
             </div>
           </div>
 
-          {/* Desktop Nav */}
-          <div className="hidden md:flex items-center space-x-8">
+          {/* Desktop Nav, centered */}
+          <div className="hidden md:flex items-center justify-center space-x-7">
             {navItems.map((item) => (
               <button
                 key={item.label}
@@ -95,6 +95,9 @@ export const Navigation: React.FC<NavigationProps> = () => {
                 {item.label}
               </button>
             ))}
+          </div>
+
+          <div className="hidden md:flex items-center justify-self-end">
             <a
               href="#contact"
               className="bg-white text-black px-4 py-2 rounded-full text-sm font-medium hover:bg-gray-200 transition-colors duration-300 flex items-center gap-2"
@@ -105,7 +108,7 @@ export const Navigation: React.FC<NavigationProps> = () => {
 
           {/* Mobile Toggle */}
           <button
-            className="md:hidden z-50 text-white p-2"
+            className="md:hidden z-50 text-white p-2 justify-self-end"
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
           >
             {mobileMenuOpen ? <X size={24} /> : <Menu size={24} />}
