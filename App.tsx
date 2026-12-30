@@ -1,5 +1,12 @@
+
 import React from 'react';
-import { Home } from './components/Home';
+import { Navigation } from './components/Navigation';
+import { Hero } from './components/Hero';
+import { About } from './components/About';
+import { Relivo } from './components/Relivo';
+import { Podcast } from './components/Podcast';
+import { Newsletter } from './components/Newsletter';
+import { Contact } from './components/Contact';
 import { Board } from './components/Board';
 
 function App() {
@@ -14,7 +21,19 @@ function App() {
     return <Board />;
   }
 
-  return <Home />;
+  return (
+    <div className="min-h-screen bg-black text-white selection:bg-white/20 selection:text-white">
+      <Navigation />
+      <main>
+        <Hero />
+        <About />
+        <Relivo />
+        <Podcast />
+        <Newsletter />
+        <Contact />
+      </main>
+    </div>
+  );
 }
 
 export default App;
