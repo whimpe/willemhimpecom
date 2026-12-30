@@ -69,6 +69,40 @@ app.post('/api/send-email', async (req, res) => {
   }
 });
 
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+app.post('/api/newsletter', async (req, res) => {
+  const email = typeof req.body?.email === 'string' ? req.body.email.trim() : '';
+  const hpConfirm = typeof req.body?.hp_confirm === 'string' ? req.body.hp_confirm.trim() : '';
+
+  if (hpConfirm) {
+    return res.json({ ok: true });
+  }
+
+  if (!EMAIL_REGEX.test(email) || email.length > 200) {
+    return res.status(400).json({ error: 'A valid email is required' });
+  }
+
+  if (process.env.SENDGRID_API_KEY) {
+    try {
+      await sgMail.send({
+        to: 'willem@relivo.io',
+        from: 'noreply@relivo.io',
+        replyTo: email,
+        subject: `Newsletter signup: ${email}`,
+        text: `New newsletter subscriber: ${email}`,
+      });
+    } catch (error) {
+      console.error('Newsletter signup email failed:', { email, error });
+      return res.status(502).json({ error: 'Failed to record signup' });
+    }
+  } else {
+    console.log(JSON.stringify({ type: 'newsletter_signup', email, ts: new Date().toISOString() }));
+  }
+
+  return res.json({ ok: true });
+});
+
 // API endpoint for fetching podcast RSS feed
 app.get('/api/podcast-feed', async (req, res) => {
   try {
