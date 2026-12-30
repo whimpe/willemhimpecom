@@ -27,11 +27,11 @@ export const Hero: React.FC = () => {
   const opacity = useTransform(scrollY, [0, 300], [1, 0]);
 
   return (
-    <section className="relative flex min-h-screen w-full items-center justify-center bg-black px-0 pb-16 pt-28">
+    <section className="relative flex min-h-screen w-full items-center justify-center overflow-hidden bg-black px-0 pb-24 pt-28 md:pb-40">
       {/* Background Elements */}
       <motion.div 
         style={{ y: y1, opacity: 0.4 }}
-        className="absolute inset-0 bg-[radial-gradient(circle_at_center,_var(--tw-gradient-stops))] from-gray-800/30 via-black to-black" 
+        className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_center,_var(--tw-gradient-stops))] from-gray-800/30 via-black to-black" 
       />
       
       <div className="max-w-7xl mx-auto px-6 z-10 text-center flex flex-col items-center">
